@@ -583,7 +583,13 @@ manage_services() {
     local label="$2"
 
     _info "${label} LCMP..."
-    local services=("caddy" "mariadb" "${php_fpm}")
+
+    local services=("caddy" "mariadb")
+    if [[ -n "${php_fpm}" ]]; then
+        services+=("${php_fpm}")
+    else
+        _warn "PHP-FPM service not detected, skipping PHP"
+    fi
 
     for svc in "${services[@]}"; do
         case "${action}" in
@@ -638,7 +644,13 @@ lcmp_version() {
     fi
     echo
     _info "$(_green "PHP") version:"
-    [[ -x "/usr/bin/php" ]] && /usr/bin/php -v || true
+    if [[ -x "/usr/bin/php" ]]; then
+        /usr/bin/php -v
+    else
+        local php_bin
+        php_bin=$(ls /usr/bin/php[0-9]* 2>/dev/null | head -n1)
+        [[ -n "${php_bin}" ]] && "${php_bin}" -v || true
+    fi
 }
 
 check_env() {
@@ -651,16 +663,32 @@ check_env() {
         php_ver="$(/usr/bin/php -v 2>/dev/null | head -n1 | awk '{print $2}' | cut -d. -f1-2)"
         php_fpm="php${php_ver}-fpm"
     elif _check_sys alpine; then
-        local php_ver php_ver_short
-        php_ver="$(/usr/bin/php -v 2>/dev/null | head -n1 | awk '{print $2}' | cut -d. -f1-2)"
-        php_ver_short=$(echo "${php_ver}" | tr -d '.')
-        php_sock="unix//run/php-fpm${php_ver_short}/php-fpm.sock"
-        if [[ -x "/etc/init.d/php-fpm${php_ver_short}" ]]; then
-            php_fpm="php-fpm${php_ver_short}"
-        elif [[ -x "/etc/init.d/php-fpm" ]]; then
-            php_fpm="php-fpm"
+        local php_fpm_service php_ver_short php_bin
+        php_ver_short=""
+
+        # Prefer detecting the installed service from /etc/init.d/php-fpm*
+        php_fpm_service=$(find /etc/init.d -maxdepth 1 -name 'php-fpm*' -type f 2>/dev/null | head -n1)
+        if [[ -n "${php_fpm_service}" ]]; then
+            php_fpm=$(basename "${php_fpm_service}")
+            if [[ "${php_fpm}" =~ php-fpm([0-9]+) ]]; then
+                php_ver_short="${BASH_REMATCH[1]}"
+            fi
+        fi
+
+        # If the init script has no version suffix, guess from /usr/bin/phpXX
+        if [[ -z "${php_ver_short}" ]]; then
+            php_bin=$(ls /usr/bin/php[0-9]* 2>/dev/null | head -n1)
+            if [[ -n "${php_bin}" ]]; then
+                php_ver_short=$(basename "${php_bin}" | sed 's/^php//')
+                php_fpm="php-fpm${php_ver_short}"
+            fi
+        fi
+
+        if [[ -n "${php_ver_short}" ]]; then
+            php_sock="unix//run/php-fpm${php_ver_short}/php-fpm.sock"
         else
-            php_fpm="php-fpm${php_ver_short}"
+            php_sock=""
+            php_fpm=""
         fi
     else
         _error "Unsupported OS. Please use Enterprise Linux 8+, Debian 11+, Ubuntu 22.04+, or Alpine 3.19+"
