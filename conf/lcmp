@@ -331,8 +331,14 @@ ${domains} {
         X-Frame-Options SAMEORIGIN
     }
 ${redirect_block}    root * ${vhostdir}
-    encode gzip zstd
-    php_fastcgi ${php_sock}
+    encode {
+        zstd better
+        gzip 6
+        minimum_length 512
+    }
+    php_fastcgi ${php_sock} {
+        index off
+    }
     file_server {
         index index.html
     }
