@@ -1012,7 +1012,11 @@ configure_caddy_site_conf() {
     local php_sock="${1:-}"
     local php_directive=""
 
-    [[ -n "${php_sock}" ]] && php_directive="php_fastcgi ${php_sock}"
+    if [[ -n "${php_sock}" ]]; then
+        php_directive="php_fastcgi ${php_sock} {
+        index off
+    }"
+    fi
 
     cat > "/etc/caddy/conf.d/default.conf" << EOF
 :80 {
