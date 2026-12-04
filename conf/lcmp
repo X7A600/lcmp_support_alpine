@@ -336,11 +336,12 @@ ${redirect_block}    root * ${vhostdir}
         gzip 6
         minimum_length 512
     }
+    rewrite / /index.php
     php_fastcgi ${php_sock} {
         index off
     }
     file_server {
-        index index.html
+        index index.html index.php
     }
     log {
         output file /var/log/caddy/access_${domain}.log {
