@@ -1014,7 +1014,7 @@ configure_caddy_site_conf() {
 
     if [[ -n "${php_sock}" ]]; then
         php_directive="php_fastcgi ${php_sock} {
-        index off
+        try_files {path} {path}/index.php {path}/
     }"
     fi
 
